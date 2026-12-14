@@ -6,6 +6,54 @@ It supports a variety of protection types, including preventing movement through
 
 ---
 
+## 🍴 About this fork
+
+This is the **Lunluns-World fork** of [Zrips/Residence](https://github.com/Zrips/Residence), maintained for a Traditional Chinese multi-server network (Paper / Folia backends behind Velocity, MariaDB, Redis, XConomy, DiscordSRV and QuickShop-Hikari). It stays compatible with the official Residence API, so plugins built against official Residence keep working. Builds are published on the [Releases page](https://github.com/Lunluns-World/Residence/releases).
+
+### What this fork adds
+
+**Platform and storage**
+- No external CMILib dependency; Paper and Folia support (`folia-supported: true`).
+- YAML, MariaDB, MySQL or PostgreSQL storage, with migration both ways (see [Database storage and cross-server residences](#database-storage-and-cross-server-residences)).
+- Cross-server residences: shared list, cross-server teleport, global residence limits, per-player count and size limits (`/res limit`), and an optional Redis bus (`Redis.*`) for real-time sync between backends.
+- Import from GriefPrevention and Lands (`/resadmin migrate`).
+
+**Residence auctions** (`/res auction`, `Auction.*`)
+- Players auction their own residences; staff auction archived residences on behalf of the original owner.
+- Bidding with confirmation, anti-sniping extensions, minimum increments, fees and relist cooldowns; refunds are idempotent.
+- While an auction is active the residence is frozen: flags are backed up and suspended, and hoppers, pistons, renames, resizes, transfers and market actions are blocked.
+- Settlement transfers the residence and its subzones to the winner and can optionally clear items or buildings.
+- Announcements on every backend and to Discord.
+- QuickShop shops inside an auctioned residence are frozen as well. This needs the Compat-Residence module from the [Lunluns-World QuickShop-Hikari fork](https://github.com/Lunluns-World/QuickShop-Hikari).
+
+**Inactive owners and cleanup** (`/res cleanup`)
+- Cross-server-safe `AutoCleanUp` based on the latest activity on any backend, with Plan and HuskSync activity import.
+- Archived residences keep their flags and are restored automatically when the original owner returns.
+- `nocleanup` flag and `/res cleanup keep` to preserve a residence permanently.
+- Last-seen dates of owners and original owners in `/res info` and `/res list`.
+
+**Audit and recovery**
+- `/res co` (`/res audit`): CoreProtect-style lookup of residence changes, rollback and redo, recovery of deleted residences in a radius, and a block inspector.
+- `/res flagundo` reverts the last flag change; `/res lockdown` locks a residence and restores its flags afterwards.
+
+**GUIs and tools**
+- `/res gui` residence browser (server filter, pins, likes, market), interactive market GUI (`/res market`) and admin panel (`/res adminpanel`).
+- `/res nearby` radar, `/res visitors` live visitors, `/res hud` status bar, `/res stats` server dashboard.
+- `/res preset` flag templates, `/res flagdiff` to compare and sync flags between residences, batch flag editing in the `/res list` GUI.
+- `/res diagnose` permission health check with one-click fixes, `/res lagcheck` hopper, mob and item hotspot scan.
+- `/res neighbor` lets selected players claim closer than the minimum residence gap.
+
+**Flags**
+- Automation flags: `hopper_in`, `hopper_out`, `hopper_pickup`, `hopper_cross_in`, `hopper_cross_out`, `minecart_in`, `minecart_out`, `minecart_pickup`, `minecart_cross_in`, `minecart_cross_out`, `dispense`, `dispense_cross`.
+- Directional container access: `container_put`, `container_take`.
+- Spawn flags: `animal_spawn_egg`, `monster_spawn_egg`, `trial_spawner`, `villager_convert`.
+
+**Integrations**
+- DiscordSRV (`Discord.*`, `/res discord`): residence create/delete, owner changes, raids, lag alerts, admin actions and auction events.
+- PlaceholderAPI placeholders for residence limits, for use with shop plugins such as UltimateShop.
+
+---
+
 ## 📜 Credit
 
 Original plugin created by **bekvon** and later made premium with their permission to further development.
@@ -14,7 +62,8 @@ Original plugin created by **bekvon** and later made premium with their permissi
 
 ## 📦 Source and Downloads
 
-- **GitHub Source Code:** https://github.com/Zrips/Residence  
+- **This fork:** https://github.com/Lunluns-World/Residence ([Releases](https://github.com/Lunluns-World/Residence/releases))  
+- **Official GitHub Source Code:** https://github.com/Zrips/Residence  
 - **Premium Release on SpigotMC:** https://www.spigotmc.org/resources/11480/  
 - **Precompiled Builds:** https://zrips.net/Residence/  
 
