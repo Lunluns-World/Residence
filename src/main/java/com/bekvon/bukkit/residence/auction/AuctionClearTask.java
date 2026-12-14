@@ -1,6 +1,8 @@
 package com.bekvon.bukkit.residence.auction;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.LinkedHashSet;
@@ -27,6 +29,7 @@ import org.bukkit.entity.Painting;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Vehicle;
 import org.bukkit.inventory.InventoryHolder;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.util.Vector;
 
 import com.bekvon.bukkit.residence.Residence;
@@ -216,54 +219,49 @@ public final class AuctionClearTask {
     }
 
     /**
-     * 透過反射呼叫 QuickShop-Hikari API 正規移除領地內所有商店（避免直接破壞箱子造成孤兒商店）。
+     * 透過 QuickShop-Hikari API 正規移除領地內所有商店（避免直接破壞箱子造成孤兒商店）。
+     * <p>
+     * 只透過 API 介面（QuickShopAPI、ShopManager、Shop）以 MethodHandles 精確查找方法。
+     * 不可對實作類別使用 Class#getMethod / getMethods：那會解析該類別所有公開方法簽名中的型別，
+     * 伺服器未安裝選配插件（例如 PlaceholderAPI）時會丟出 NoClassDefFoundError，導致商店沒有被移除。
      */
     private static void removeQuickShopsInside(Residence plugin, ClaimedResidence res) {
-        if (!Bukkit.getPluginManager().isPluginEnabled("QuickShop-Hikari")) {
+        Plugin quickShop = Bukkit.getPluginManager().getPlugin("QuickShop-Hikari");
+        if (quickShop == null || !quickShop.isEnabled()) {
             return;
         }
         try {
-            Class<?> apiClass = Class.forName("com.ghostchu.quickshop.api.QuickShopAPI");
-            Object api = apiClass.getMethod("getInstance").invoke(null);
+            ClassLoader loader = quickShop.getClass().getClassLoader();
+            Class<?> apiClass = Class.forName("com.ghostchu.quickshop.api.QuickShopAPI", true, loader);
+            Class<?> managerClass = Class.forName("com.ghostchu.quickshop.api.shop.ShopManager", true, loader);
+            Class<?> shopClass = Class.forName("com.ghostchu.quickshop.api.shop.Shop", true, loader);
+            MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+            MethodHandle getInstance = lookup.findStatic(apiClass, "getInstance", MethodType.methodType(apiClass));
+            MethodHandle getShopManager = lookup.findVirtual(apiClass, "getShopManager", MethodType.methodType(managerClass));
+            MethodHandle getShopsInWorld = lookup.findVirtual(managerClass, "getShopsInWorld", MethodType.methodType(List.class, String.class));
+            MethodHandle deleteShop = lookup.findVirtual(managerClass, "deleteShop", MethodType.methodType(void.class, shopClass));
+            MethodHandle bukkitLocation = lookup.findVirtual(shopClass, "bukkitLocation", MethodType.methodType(Location.class));
+
+            Object api = getInstance.invoke();
             if (api == null) {
                 return;
             }
-            Object shopManager = api.getClass().getMethod("getShopManager").invoke(api);
+            Object shopManager = getShopManager.invoke(api);
             if (shopManager == null) {
                 return;
             }
-            Collection<?> shops = null;
-            try {
-                Method byWorld = shopManager.getClass().getMethod("getAllShops", String.class);
-                Object raw = byWorld.invoke(shopManager, res.getWorldName());
-                if (raw instanceof Collection<?>) {
-                    shops = new ArrayList<>((Collection<?>) raw);
-                }
-            } catch (NoSuchMethodException ignored) {
-                Method all = shopManager.getClass().getMethod("getAllShops");
-                Object raw = all.invoke(shopManager);
-                if (raw instanceof Collection<?>) {
-                    shops = new ArrayList<>((Collection<?>) raw);
-                }
-            }
-            if (shops == null || shops.isEmpty()) {
+            Object raw = getShopsInWorld.invoke(shopManager, res.getWorldName());
+            if (!(raw instanceof Collection<?>) || ((Collection<?>) raw).isEmpty()) {
                 return;
             }
-
-            Method deleteShopMethod = null;
-            for (Method m : shopManager.getClass().getMethods()) {
-                if ("deleteShop".equals(m.getName()) && m.getParameterCount() == 1) {
-                    deleteShopMethod = m;
-                    break;
-                }
-            }
+            List<?> shops = new ArrayList<>((Collection<?>) raw);
 
             int removed = 0;
             for (Object shop : shops) {
                 if (shop == null) {
                     continue;
                 }
-                Object locObj = shop.getClass().getMethod("getLocation").invoke(shop);
+                Object locObj = bukkitLocation.invoke(shop);
                 if (!(locObj instanceof Location)) {
                     continue;
                 }
@@ -274,11 +272,7 @@ public final class AuctionClearTask {
                 if (!res.containsLoc(loc)) {
                     continue;
                 }
-                if (deleteShopMethod != null) {
-                    deleteShopMethod.invoke(shopManager, shop);
-                } else {
-                    shop.getClass().getMethod("delete").invoke(shop);
-                }
+                deleteShop.invoke(shopManager, shop);
                 removed++;
             }
             if (removed > 0) {
