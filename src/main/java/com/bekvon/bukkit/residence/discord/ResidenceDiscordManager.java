@@ -11,6 +11,7 @@ import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -116,6 +117,7 @@ public final class ResidenceDiscordManager implements Listener {
     private final Residence plugin;
     private final Map<EventType, Boolean> runtimeToggles = new EnumMap<>(EventType.class);
     private final Map<String, Long> rateLimitMap = new ConcurrentHashMap<>();
+    private final Set<String> warnedMissingChannels = ConcurrentHashMap.newKeySet();
     private final Deque<DispatchRecord> recentDispatches = new ArrayDeque<>(24);
     private final AtomicInteger sentCount = new AtomicInteger(0);
     private final AtomicInteger failedCount = new AtomicInteger(0);
@@ -394,6 +396,10 @@ public final class ResidenceDiscordManager implements Listener {
                 Object channel = resolveChannel(srv, srvClass, cleanChannel);
                 if (channel == null) {
                     recordDispatch("#" + cleanChannel, cleanTitle, false, "找不到頻道");
+                    if (warnedMissingChannels.add(cleanChannel)) {
+                        plugin.getLogger().warning("[Discord] 找不到 DiscordSRV 頻道 '" + cleanChannel
+                                + "'，已略過發送（不會退回主聊天頻道）；請確認 DiscordSRV Channels 設定或於 config.yml 填寫純數字頻道 ID。");
+                    }
                     return;
                 }
                 Object embed = buildEmbed(cleanTitle, cleanDesc, color, fields, stripColors(serverName));
@@ -476,29 +482,29 @@ public final class ResidenceDiscordManager implements Listener {
         });
     }
 
-    private Object resolveChannel(Object srv, Class<?> srvClass, String channelKey) {
+    public static Object resolveChannel(Object srv, Class<?> srvClass, String channelKey) {
+        if (srv == null || srvClass == null || channelKey == null || channelKey.trim().isEmpty())
+            return null;
+        String key = channelKey.trim();
         try {
-            Object ch = srvClass.getMethod("getDestinationTextChannelForGameChannelName", String.class).invoke(srv, channelKey);
+            Object ch = srvClass.getMethod("getDestinationTextChannelForGameChannelName", String.class).invoke(srv, key);
             if (ch != null)
                 return ch;
         } catch (Throwable ignored) {
         }
         try {
-            if (channelKey.matches("\\d{15,22}")) {
+            if (key.matches("\\d{15,22}")) {
                 Object jda = srvClass.getMethod("getJda").invoke(srv);
                 if (jda != null) {
-                    Object ch = jda.getClass().getMethod("getTextChannelById", String.class).invoke(jda, channelKey);
+                    Object ch = jda.getClass().getMethod("getTextChannelById", String.class).invoke(jda, key);
                     if (ch != null)
                         return ch;
                 }
             }
         } catch (Throwable ignored) {
         }
-        try {
-            return srvClass.getMethod("getMainTextChannel").invoke(srv);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        // 不退回 getMainTextChannel()，避免未設定專用頻道時將領地通知或管理員警報外洩至公開主聊天頻道
+        return null;
     }
 
     private Object buildEmbed(String title, String description, Color color, Map<String, String> fields, String footerText) {

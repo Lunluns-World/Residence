@@ -8,6 +8,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.junit.jupiter.api.Test;
 
+import com.bekvon.bukkit.residence.auction.DiscordSrvHook;
 import com.bekvon.bukkit.residence.discord.ResidenceDiscordManager;
 import com.bekvon.bukkit.residence.discord.ResidenceDiscordManager.EventType;
 import com.bekvon.bukkit.residence.protection.ClaimedResidence;
@@ -53,6 +54,56 @@ class AdminDiscordPerfTest {
         assertTrue(msg.contains("未安裝 DiscordSRV"));
         assertEquals(1, dm.getFailedCount());
         assertEquals(1, dm.getRecentDispatches().size());
+    }
+
+    public static final class FakeJda {
+        public Object getTextChannelById(String id) {
+            return "123456789012345678".equals(id) ? "jda-channel:" + id : null;
+        }
+    }
+
+    public static final class FakeDiscordSrv {
+        private final FakeJda jda = new FakeJda();
+        private boolean mainTextChannelCalled = false;
+
+        public Object getDestinationTextChannelForGameChannelName(String name) {
+            if ("residence-custom".equals(name) || "auction-custom".equals(name)) {
+                return "mapped-channel:" + name;
+            }
+            return null;
+        }
+
+        public FakeJda getJda() {
+            return jda;
+        }
+
+        public Object getMainTextChannel() {
+            mainTextChannelCalled = true;
+            return "main-chat-channel";
+        }
+    }
+
+    @Test
+    void discordResolveChannelNeverFallsBackToMainTextChannel() {
+        FakeDiscordSrv srv = new FakeDiscordSrv();
+
+        // 已設定的遊戲頻道名稱與純數字頻道 ID 應可正確解析
+        assertEquals("mapped-channel:residence-custom",
+                ResidenceDiscordManager.resolveChannel(srv, FakeDiscordSrv.class, "residence-custom"));
+        assertEquals("jda-channel:123456789012345678",
+                ResidenceDiscordManager.resolveChannel(srv, FakeDiscordSrv.class, "123456789012345678"));
+        assertEquals("mapped-channel:auction-custom",
+                DiscordSrvHook.resolveChannel(srv, FakeDiscordSrv.class, "auction-custom"));
+        assertEquals("jda-channel:123456789012345678",
+                DiscordSrvHook.resolveChannel(srv, FakeDiscordSrv.class, "123456789012345678"));
+
+        // 未設定的預設頻道名稱與空值不可退回主聊天頻道
+        assertNull(ResidenceDiscordManager.resolveChannel(srv, FakeDiscordSrv.class, "residence"));
+        assertNull(ResidenceDiscordManager.resolveChannel(srv, FakeDiscordSrv.class, "residence-admin"));
+        assertNull(ResidenceDiscordManager.resolveChannel(srv, FakeDiscordSrv.class, "  "));
+        assertNull(DiscordSrvHook.resolveChannel(srv, FakeDiscordSrv.class, "auction"));
+        assertNull(DiscordSrvHook.resolveChannel(srv, FakeDiscordSrv.class, ""));
+        assertFalse(srv.mainTextChannelCalled, "未設定頻道時不可呼叫 getMainTextChannel() 外洩至主聊天頻道");
     }
 
     @Test
