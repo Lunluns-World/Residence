@@ -259,7 +259,7 @@ public class ConfigManager {
     private boolean enforceAreaInsideArea;
 
     // DiscordSRV 整合與 Lag 掃描器設定
-    private boolean discordEnabled = true;
+    private boolean discordEnabled = false;
     private String discordChannel = "residence";
     private String discordAdminChannel = "residence-admin";
     private boolean discordDmEnabled = true;
@@ -1477,12 +1477,12 @@ public class ConfigManager {
         auctionAnnounceBiddersOnCancel = c.get("Auction.AnnounceBiddersOnCancel", true);
         auctionBroadcastEnabled = c.get("Auction.BroadcastEnabled", true);
         auctionStaffBypassPermission = c.get("Auction.StaffBypassPermission", "residence.auction.staff");
-        auctionDiscordEnabled = c.get("Auction.Discord.Enabled", true);
+        auctionDiscordEnabled = c.get("Auction.Discord.Enabled", false);
         auctionDiscordChannel = c.get("Auction.Discord.Channel", "auction");
 
         c.addComment("Discord",
-                "DiscordSRV 選配連動設定（不需在 plugin.yml 加入 softdepend，有安裝 DiscordSRV 時自動啟用）。");
-        discordEnabled = c.get("Discord.Enabled", true);
+                "DiscordSRV 選配連動設定（不需在 plugin.yml 加入 softdepend；預設停用，請先設定專用頻道名稱或純數字頻道 ID 後再開啟，找不到頻道時不會退回主聊天頻道）。");
+        discordEnabled = c.get("Discord.Enabled", false);
         discordChannel = c.get("Discord.Channel", "residence");
         discordAdminChannel = c.get("Discord.AdminChannel", "residence-admin");
         discordDmEnabled = c.get("Discord.DirectMessage.Enabled", true);
@@ -2554,7 +2554,7 @@ public class ConfigManager {
     private boolean auctionAnnounceBiddersOnCancel = true;
     private boolean auctionBroadcastEnabled = true;
     private String auctionStaffBypassPermission = "residence.auction.staff";
-    private boolean auctionDiscordEnabled = true;
+    private boolean auctionDiscordEnabled = false;
     private String auctionDiscordChannel = "auction";
 
     public boolean isRedisEnabled() {

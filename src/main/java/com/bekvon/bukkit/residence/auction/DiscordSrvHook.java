@@ -88,11 +88,15 @@ public class DiscordSrvHook {
         });
     }
 
-    private Object resolveChannel(Object srv, Class<?> srvClass, String channelKey) {
+    public static Object resolveChannel(Object srv, Class<?> srvClass, String channelKey) {
+        if (srv == null || srvClass == null || channelKey == null || channelKey.trim().isEmpty()) {
+            return null;
+        }
+        String key = channelKey.trim();
         try {
             // 先嘗試依頻道名稱查找（DiscordSRV config Channels）
             Method byName = srvClass.getMethod("getDestinationTextChannelForGameChannelName", String.class);
-            Object ch = byName.invoke(srv, channelKey);
+            Object ch = byName.invoke(srv, key);
             if (ch != null) {
                 return ch;
             }
@@ -100,12 +104,12 @@ public class DiscordSrvHook {
         }
         try {
             // 若使用者直接填寫數字頻道 ID，透過 JDA 查找
-            if (channelKey.matches("\\d{15,22}")) {
+            if (key.matches("\\d{15,22}")) {
                 Method getJda = srvClass.getMethod("getJda");
                 Object jda = getJda.invoke(srv);
                 if (jda != null) {
                     Method getTextChannelById = jda.getClass().getMethod("getTextChannelById", String.class);
-                    Object ch = getTextChannelById.invoke(jda, channelKey);
+                    Object ch = getTextChannelById.invoke(jda, key);
                     if (ch != null) {
                         return ch;
                     }
@@ -113,12 +117,8 @@ public class DiscordSrvHook {
             }
         } catch (Throwable ignored) {
         }
-        try {
-            Method main = srvClass.getMethod("getMainTextChannel");
-            return main.invoke(srv);
-        } catch (Throwable ignored) {
-            return null;
-        }
+        // 不退回 getMainTextChannel()，避免未設定拍賣頻道時將拍賣 Embed 外洩至公開主聊天頻道
+        return null;
     }
 
     private Object buildEmbed(String title, String description, Color color, Map<String, String> fields, String footerText) {
