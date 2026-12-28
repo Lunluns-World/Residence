@@ -88,7 +88,7 @@ Residence is available via JitPack (https://jitpack.io/), making integration int
 <dependency>
     <groupId>Residence</groupId>
     <artifactId>Residence</artifactId>
-    <version>6.0.7.0</version>
+    <version>6.0.7.1</version>
     <scope>provided</scope>
 </dependency>
 ```
